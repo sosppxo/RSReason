@@ -42,7 +42,7 @@ RSReason has 1,541 training, 491 validation, and 3,106 test samples.
    hf download sosppxo/RSReason 'refs(unc).p' --repo-type dataset --local-dir ./dataset/rs_refer_seg/rs_reason
    ```
 
-2. From [RRSIS-D](https://github.com/Lsan2401/RMSIN#datasets), download [JPEGImages.zip](https://drive.google.com/file/d/1j-0tri3oTroD4iY4IugK5XuBxWAOwjgc/view?usp=sharing) and [instances.json](https://drive.google.com/file/d/16u61hnDzVqt6pmnIeYsaWdyYpXCdzAq9/view?usp=sharing) ([Baidu mirror](https://pan.baidu.com/s/1yZatV2w_bSXIP9QBv2lCrA?pwd=sjoe), code `sjoe`). Extract the images and copy `rrsisd/instances.json` as shown below. Keep the RSReason `refs(unc).p` from step 1.
+2. From [RRSIS-D](https://github.com/Lsan2401/RMSIN#datasets), download [JPEGImages.zip](https://drive.google.com/file/d/1j-0tri3oTroD4iY4IugK5XuBxWAOwjgc/view?usp=sharing) and [instances.json](https://drive.google.com/file/d/16u61hnDzVqt6pmnIeYsaWdyYpXCdzAq9/view?usp=sharing). Extract the images and copy `rrsisd/instances.json` as shown below. Keep the RSReason `refs(unc).p` from step 1.
 
 ```text
 dataset/rs_refer_seg/rs_reason/

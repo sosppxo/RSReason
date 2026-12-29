@@ -104,8 +104,6 @@ def collate_fn(
                 break
 
             parts = rou.split(sep)
-            # if len(parts) != 2:
-            #     break
             assert len(parts) == 2, (len(parts), rou)
             parts[0] += sep
 
@@ -358,7 +356,6 @@ class ValDataset(torch.utils.data.Dataset):
             if ds == "rrsisd" or ds == 'rs_reason':
                 DATA_DIR = os.path.join(self.base_image_dir,"rs_refer_seg")
             else:
-                # raise NotImplementedError("Dataset " + ds + " not implemented yet")
                 DATA_DIR = os.path.join(self.base_image_dir,"refer_seg_data")
             refer_api = REFER(DATA_DIR, ds, splitBy)
             ref_ids_val = refer_api.getRefIds(split=split)
@@ -375,7 +372,7 @@ class ValDataset(torch.utils.data.Dataset):
                     )
                 elif ds in ["refcoco", "refcoco+", "refcocog", "grefcoco"]:
                     item["file_name"] = os.path.join(
-                        base_image_dir,
+                        DATA_DIR,
                         "images/mscoco/images/train2014",
                         item["file_name"],
                     )
@@ -392,7 +389,7 @@ class ValDataset(torch.utils.data.Dataset):
                         item["file_name"],
                     )
                 refer_seg_ds["images"].append(item)
-            refer_seg_ds["annotations"] = refer_api.Anns  # anns_val
+            refer_seg_ds["annotations"] = refer_api.Anns
 
             img2refs = {}
             for ref in refs_val:
@@ -445,21 +442,25 @@ class ValDataset(torch.utils.data.Dataset):
 
             sents = []
             ann_ids = []
+            responses = []
+            rep_flag = False
             for ref in refs:
                 for sent in ref["sentences"]:
-                    sents.append(sent["sent"].strip().lower())
+                    if 'response' in ref.keys():
+                        rep_flag = True
+                        sents.append(sent["sent"].strip())
+                    else:
+                        sents.append(sent["sent"].strip().lower())
                     ann_ids.append(ref["ann_id"])
 
             sampled_sents = sents
+            if rep_flag:
+                is_sentence = True
+            else:
+                is_sentence = False
             sampled_ann_ids = ann_ids
             image = cv2.imread(image_path)
             image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-            # try:
-            #     print(image_path)
-            # except:
-            #     print("image_path: ", image_path)
-            #     raise ValueError("image {} has problem".format(image_id))
-            is_sentence = False
         else:
             image_path = self.images[idx]
             image = cv2.imread(image_path)

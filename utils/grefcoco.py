@@ -150,30 +150,11 @@ def load_grefcoco_json(
             ref["ref_id"] = ref_dict["ref_id"]
             ref_record["sentence"] = ref
             dataset_dicts.append(ref_record)
-    #         if ref_record['empty']:
-    #             NT_count += 1
-    #         else:
-    #             MT_count += 1
-
-    # logger.info("NT samples: %d, MT samples: %d", NT_count, MT_count)
-
-    # Debug mode
-    # return dataset_dicts[:100]
 
     return dataset_dicts
 
 
 if __name__ == "__main__":
-    """
-    Test the COCO json dataset loader.
-
-    Usage:
-        python -m detectron2.data.datasets.coco \
-            path/to/json path/to/image_root dataset_name
-
-        "dataset_name" can be "coco_2014_minival_100", or other
-        pre-registered ones
-    """
     import sys
 
     import detectron2.data.datasets  # noqa # add pre-defined metadata

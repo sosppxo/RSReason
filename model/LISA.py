@@ -37,8 +37,9 @@ def Gaussian_2d(mask):
     covariance_xy = (((x_coords - mu_x.view(-1, 1, 1))* (y_coords - mu_y.view(-1, 1, 1))) * mask).sum(dim=(1, 2)) / (mass.squeeze(-1).squeeze(-1) - 1)
 
     mean = torch.stack([mu_x, mu_y], dim=1)  
-    cov = torch.tensor([[variance_x, covariance_xy],[covariance_xy, variance_y]], requires_grad=True)
-    cov = cov.unsqueeze(0).expand(batch_size, -1, -1)
+    cov = torch.stack(
+        (variance_x, covariance_xy, covariance_xy, variance_y), dim=-1
+    ).reshape(batch_size, 2, 2)
 
     return mean, cov
     
@@ -60,7 +61,7 @@ def wasserstein_distance(Mean1, Cov1, Mean2, Cov2):
     assert(Mean2.shape[0] == Cov2.shape[0])
 
     wasserstein_loss = 0
-    for i in range(Mean1.shape[0]):#shape[0]=batchsize
+    for i in range(Mean1.shape[0]):
         mean1 = Mean1[i]
         mean2 = Mean2[i]
         cov1 = Cov1[i]
@@ -94,13 +95,13 @@ def dice_loss(
     inputs: torch.Tensor,
     targets: torch.Tensor,
     num_masks: float,
-    scale=1000,  # 100000.0,
+    scale=1000,
     eps=1e-6,
 ):
     """
     Compute the DICE loss, similar to generalized IOU for masks
     Args:
-        inputs: A float tensor of arbitrary shape.
+        inputs: A float tensor.
                 The predictions for each example.
         targets: A float tensor with the same shape as inputs. Stores the binary
                  classification label for each element in inputs
@@ -123,7 +124,7 @@ def sigmoid_ce_loss(
 ):
     """
     Args:
-        inputs: A float tensor of arbitrary shape.
+        inputs: A float tensor.
                 The predictions for each example.
         targets: A float tensor with the same shape as inputs. Stores the binary
                  classification label for each element in inputs
@@ -270,7 +271,6 @@ class LISAForCausalLM(LlavaLlamaForCausalLM):
             ],
             dim=1,
         )
-        # hack for IMAGE_TOKEN_INDEX (we suppose that there is only one image, and it is in the front)
         seg_token_mask = torch.cat(
             [torch.zeros((seg_token_mask.shape[0], 255)).bool().cuda(), seg_token_mask],
             dim=1,
@@ -450,7 +450,6 @@ class LISAForCausalLM(LlavaLlamaForCausalLM):
             output_ids = outputs.sequences
 
             seg_token_mask = output_ids[:, 1:] == self.seg_token_idx
-            # hack for IMAGE_TOKEN_INDEX (we suppose that there is only one image, and it is in the front)
             seg_token_mask = torch.cat(
                 [
                     torch.zeros((seg_token_mask.shape[0], 255)).bool().cuda(),

@@ -51,7 +51,6 @@ class ConvNextVisionTower(nn.Module):
         if self.freeze_vision:
             self.vision_tower.requires_grad_(False)
 
-        # if self.vision_tower.grad_checkpointing:
         for s in self.vision_tower.stages:
             s.grad_checkpointing = True
 

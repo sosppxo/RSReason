@@ -48,7 +48,7 @@ def init_ade20k(base_image_dir):
         if x.endswith(".jpg"):
             ade20k_image_ids.append(x[:-4])
     ade20k_images = []
-    for image_id in ade20k_image_ids:  # self.descriptions:
+    for image_id in ade20k_image_ids:
         ade20k_images.append(
             os.path.join(
                 base_image_dir,

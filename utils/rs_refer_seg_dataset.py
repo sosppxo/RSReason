@@ -13,7 +13,7 @@ from model.segment_anything.utils.transforms import ResizeLongestSide
 
 from .grefer import G_REFER
 from .refer import REFER
-from .utils import ANSWER_LIST, SHORT_QUESTION_LIST
+from .utils import ANSWER_LIST, SHORT_QUESTION_LIST, LONG_QUESTION_LIST
 
 
 class RSReferSegDataset(torch.utils.data.Dataset):
@@ -46,6 +46,7 @@ class RSReferSegDataset(torch.utils.data.Dataset):
         self.clip_image_processor = CLIPImageProcessor.from_pretrained(vision_tower)
 
         self.short_question_list = SHORT_QUESTION_LIST
+        self.long_question_list = LONG_QUESTION_LIST
         self.answer_list = ANSWER_LIST
 
         DATA_DIR = os.path.join(base_image_dir, "rs_refer_seg")
@@ -119,7 +120,7 @@ class RSReferSegDataset(torch.utils.data.Dataset):
                             DATA_DIR, "rs_reason/images/rrsisd/JPEGImages", item["file_name"]
                         )
                     refer_seg_ds["images"].append(item)
-                refer_seg_ds["annotations"] = refer_api.Anns  # anns_train
+                refer_seg_ds["annotations"] = refer_api.Anns
 
                 print(
                     "dataset {} (refs {}) (train split) has {} images and {} annotations.".format(
@@ -170,10 +171,13 @@ class RSReferSegDataset(torch.utils.data.Dataset):
             return self.__getitem__(0)
 
         sents = []
+        responses = []
         ann_ids = []
         for ref in refs:
             for sent in ref["sentences"]:
                 text = sent["sent"]
+                if 'response' in ref.keys():
+                    responses.append(ref['response'])
                 sents.append(text)
                 ann_ids.append(ref["ann_id"])
         if len(sents) >= self.num_classes_per_sample:
@@ -183,7 +187,8 @@ class RSReferSegDataset(torch.utils.data.Dataset):
         else:
             sampled_inds = list(range(len(sents)))
         sampled_sents = np.vectorize(sents.__getitem__)(sampled_inds).tolist()
-        # sampled_ann_ids = np.vectorize(ann_ids.__getitem__)(sampled_inds).tolist()
+        if responses != []:
+            sampled_responses = np.vectorize(responses.__getitem__)(sampled_inds).tolist()
         sampled_ann_ids = [ann_ids[ind] for ind in sampled_inds]
         sampled_classes = sampled_sents
         image = cv2.imread(image_path)
@@ -199,12 +204,20 @@ class RSReferSegDataset(torch.utils.data.Dataset):
 
         questions = []
         answers = []
-        for text in sampled_classes:
-            text = text.strip()
-            assert len(text.split("||")) == 1
-            question_template = random.choice(self.short_question_list)
-            questions.append(question_template.format(class_name=text.lower()))
-            answers.append(random.choice(self.answer_list))
+        if responses != []:
+            for text, rep in zip(sampled_classes, sampled_responses):
+                text = text.strip()
+                assert len(text.split("||")) == 1
+                question_template = random.choice(self.long_question_list)
+                questions.append(question_template.format(sent=text))
+                answers.append(rep + ' [SEG].') 
+        else:
+            for text in sampled_classes:
+                text = text.strip()
+                assert len(text.split("||")) == 1
+                question_template = random.choice(self.short_question_list)
+                questions.append(question_template.format(class_name=text.lower()))
+                answers.append(random.choice(self.answer_list))
 
         conversations = []
         conv = conversation_lib.default_conversation.copy()

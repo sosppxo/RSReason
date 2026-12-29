@@ -48,7 +48,7 @@ class ReferSegDataset(torch.utils.data.Dataset):
         self.short_question_list = SHORT_QUESTION_LIST
         self.answer_list = ANSWER_LIST
 
-        DATA_DIR = os.path.join(base_image_dir, "refer_seg")
+        DATA_DIR = os.path.join(base_image_dir, "refer_seg_data")
         self.refer_seg_ds_list = refer_seg_data.split(
             "||"
         )  # ['refclef', 'refcoco', 'refcoco+', 'refcocog']
@@ -82,7 +82,7 @@ class ReferSegDataset(torch.utils.data.Dataset):
                         DATA_DIR, "images/mscoco/images/train2014", item["file_name"]
                     )
                 refer_seg_ds["images"].append(item)
-            refer_seg_ds["annotations"] = refer_api.Anns  # anns_train
+            refer_seg_ds["annotations"] = refer_api.Anns
 
             print(
                 "dataset {} (refs {}) (train split) has {} images and {} annotations.".format(
@@ -146,7 +146,6 @@ class ReferSegDataset(torch.utils.data.Dataset):
         else:
             sampled_inds = list(range(len(sents)))
         sampled_sents = np.vectorize(sents.__getitem__)(sampled_inds).tolist()
-        # sampled_ann_ids = np.vectorize(ann_ids.__getitem__)(sampled_inds).tolist()
         sampled_ann_ids = [ann_ids[ind] for ind in sampled_inds]
         sampled_classes = sampled_sents
         image = cv2.imread(image_path)
@@ -251,15 +250,6 @@ class ReferSegDataset(torch.utils.data.Dataset):
             masks.append(m)
 
         masks = np.stack(masks, axis=0)
-
-        # if ds == 'grefcoco' and flag:
-        #     import shutil
-        #     image_name = image_path.split("/")[-1]
-        #     save_dir = os.path.join("/group/30042/xlai/LISA_refactor_final/debug", image_name.split(".")[0])
-        #     os.makedirs(save_dir, exist_ok=True)
-        #     shutil.copy(image_path, save_dir)
-        #     for i in range(masks.shape[0]):
-        #         cv2.imwrite(os.path.join(save_dir, "{}_{}_{}.jpg".format(image_name, i, sampled_classes[i])), masks[i].astype(np.int32) * 100)
 
         masks = torch.from_numpy(masks)
         label = torch.ones(masks.shape[1], masks.shape[2]) * self.ignore_label

@@ -32,13 +32,38 @@ pip install deepspeed peft tensorboard tqdm pycocotools matplotlib scikit-image
 
 ## 📂 Benchmark
 
-The RSReason benchmark is coming soon.
+RSReason has 1,541 training, 491 validation, and 3,106 test samples.
+
+> The RSReason annotations and model weights are private pending release. If you have access, run `hf auth login` before downloading.
+
+1. From the repository root, download `refs(unc).p` from [RSReason on Hugging Face](https://huggingface.co/datasets/sosppxo/RSReason) for the instructions, answers, and splits.
+
+   ```bash
+   hf download sosppxo/RSReason 'refs(unc).p' --repo-type dataset --local-dir ./dataset/rs_refer_seg/rs_reason
+   ```
+
+2. From [RRSIS-D](https://github.com/Lsan2401/RMSIN#datasets), download [JPEGImages.zip](https://drive.google.com/file/d/1j-0tri3oTroD4iY4IugK5XuBxWAOwjgc/view?usp=sharing) and [instances.json](https://drive.google.com/file/d/16u61hnDzVqt6pmnIeYsaWdyYpXCdzAq9/view?usp=sharing) ([Baidu mirror](https://pan.baidu.com/s/1yZatV2w_bSXIP9QBv2lCrA?pwd=sjoe), code `sjoe`). Extract the images and copy `rrsisd/instances.json` as shown below. Keep the RSReason `refs(unc).p` from step 1.
+
+```text
+dataset/rs_refer_seg/rs_reason/
+├── refs(unc).p
+├── instances.json
+└── images/rrsisd/JPEGImages/
+    ├── 05872.jpg
+    └── ...
+```
+
+Set `--dataset_dir ./dataset`. All splits share the same image directory and use the masks in `instances.json`.
 
 ## 📦 Model Weights
 
-Prepare compatible LLaVA, CLIP, and SAM ViT-H weights for the current implementation. Set their paths using `--version`, `--vision-tower`, and `--vision_pretrained`.
+Download the [RSReasonNet RAO-w weights](https://huggingface.co/sosppxo/RSReasonNet-RAO-w) for the [SAM 2.1 demo](https://huggingface.co/spaces/sosppxo/RSReasonNet/blob/main/app.py).
 
-Pre-trained RSReasonNet weights are coming soon.
+```bash
+hf download sosppxo/RSReasonNet-RAO-w --local-dir ./RAO-w
+```
+
+For training, prepare compatible LLaVA and CLIP weights and place [sam2.1_hiera_large.pt](https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt) in the repository root. Use `--vision_pretrained` for a different checkpoint path.
 
 ## 🚀 Training
 
@@ -47,22 +72,22 @@ Set the model and data paths, then run the following example:
 ```bash
 deepspeed --num_gpus=8 train_ds.py \
   --version /path/to/llava --conv_type llava_llama_2 \
-  --vision-tower /path/to/clip --vision_pretrained /path/to/sam_vit_h.pth \
-  --dataset_dir ./dataset --dataset reason_seg --sample_rates 1 \
-  --reason_seg_data 'RSReason|train' --val_dataset 'RSReason|val' \
+  --vision-tower /path/to/clip --vision_pretrained ./sam2.1_hiera_large.pt \
+  --dataset_dir ./dataset --dataset rs_refer_seg --sample_rates 1 \
+  --rs_refer_seg_data rs_reason --val_dataset 'rs_reason|unc|val' \
   --exp_name rsreason --rao_loss_weight 1.0
 ```
 
 ## 🔍 Evaluation
 
-Load the matching DeepSpeed checkpoint and evaluate on the test split:
+Use the DeepSpeed checkpoint saved by `train_ds.py` for `--resume` and evaluate on the test split:
 
 ```bash
 deepspeed --num_gpus=8 train_ds.py \
   --version /path/to/llava --conv_type llava_llama_2 \
-  --vision-tower /path/to/clip --vision_pretrained /path/to/sam_vit_h.pth \
-  --dataset_dir ./dataset --dataset reason_seg --sample_rates 1 \
-  --reason_seg_data 'RSReason|train' --val_dataset 'RSReason|test' \
+  --vision-tower /path/to/clip --vision_pretrained ./sam2.1_hiera_large.pt \
+  --dataset_dir ./dataset --dataset rs_refer_seg --sample_rates 1 \
+  --rs_refer_seg_data rs_reason --val_dataset 'rs_reason|unc|test' \
   --resume ./runs/rsreason/ckpt_model --eval_only
 ```
 

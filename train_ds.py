@@ -13,7 +13,7 @@ import transformers
 from peft import LoraConfig, get_peft_model
 from torch.utils.tensorboard import SummaryWriter
 
-from model.LISA import LISAForCausalLM
+from model.LISA_sam2 import LISAForCausalLM
 from model.llava import conversation as conversation_lib
 from utils.dataset import HybridDataset, ValDataset, collate_fn
 from utils.utils import (DEFAULT_IM_END_TOKEN, DEFAULT_IM_START_TOKEN,
@@ -67,7 +67,7 @@ def parse_args(args):
     parser.add_argument("--dataset_dir", default="./dataset", type=str)
     parser.add_argument("--log_base_dir", default="./runs", type=str)
     parser.add_argument("--exp_name", default="lisa", type=str)
-    parser.add_argument("--epochs", default=10, type=int)
+    parser.add_argument("--epochs", default=20, type=int)
     parser.add_argument("--steps_per_epoch", default=500, type=int)
     parser.add_argument(
         "--batch_size", default=2, type=int, help="batch size per device per step"
@@ -82,7 +82,7 @@ def parse_args(args):
     parser.add_argument("--lr", default=0.0003, type=float)
     parser.add_argument("--ce_loss_weight", default=1.0, type=float)
     parser.add_argument("--dice_loss_weight", default=0.5, type=float)
-    parser.add_argument("--bce_loss_weight", default=2.0, type=float)
+    parser.add_argument("--bce_loss_weight", default=2, type=float)
     parser.add_argument("--rao_loss_weight",default=1.0, type=float)
     parser.add_argument("--lora_alpha", default=16, type=int)
     parser.add_argument("--lora_dropout", default=0.05, type=float)
@@ -94,7 +94,12 @@ def parse_args(args):
     parser.add_argument("--exclude_val", action="store_true", default=False)
     parser.add_argument("--no_eval", action="store_true", default=False)
     parser.add_argument("--eval_only", action="store_true", default=False)
-    parser.add_argument("--vision_pretrained", default="PATH_TO_SAM_ViT-H", type=str)
+    parser.add_argument(
+        "--vision_pretrained",
+        default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "sam2.1_hiera_large.pt"),
+        help="Path to the SAM2 checkpoint",
+    )
+    parser.add_argument("--sam2_config", default="configs/sam2.1/sam2.1_hiera_l.yaml")
     parser.add_argument("--out_dim", default=256, type=int)
     parser.add_argument("--resume", default="", type=str)
     parser.add_argument("--print_freq", default=1, type=int)
@@ -117,6 +122,7 @@ def parse_args(args):
 
 def main(args):
     args = parse_args(args)
+    torch.cuda.set_device(args.local_rank)
     args.log_dir = os.path.join(args.log_base_dir, args.exp_name)
     if args.local_rank == 0:
         os.makedirs(args.log_dir, exist_ok=True)
@@ -151,6 +157,7 @@ def main(args):
         "rao_loss_weight": args.rao_loss_weight,
         "seg_token_idx": args.seg_token_idx,
         "vision_pretrained": args.vision_pretrained,
+        "sam2_config": args.sam2_config,
         "vision_tower": args.vision_tower,
         "use_mm_start_end": args.use_mm_start_end,
         "is_multipath_encoder": args.is_multipath_encoder,
@@ -173,8 +180,13 @@ def main(args):
     model.get_model().initialize_vision_modules(model.get_model().config)
     vision_tower = model.get_model().get_vision_tower()
     vision_tower.to(dtype=torch_dtype, device=args.local_rank)
-    if not args.eval_only:
+    if not hasattr(model.get_model(), "visual_model"):
         model.get_model().initialize_lisa_modules(model.get_model().config)
+    else:
+        model.ce_loss_weight = args.ce_loss_weight
+        model.dice_loss_weight = args.dice_loss_weight
+        model.bce_loss_weight = args.bce_loss_weight
+        model.rao_loss_weight = args.rao_loss_weight
 
     for p in vision_tower.parameters():
         p.requires_grad = False
@@ -228,12 +240,11 @@ def main(args):
 
     model.resize_token_embeddings(len(tokenizer))
 
-    # make text_hidden_fcs, mask_decoder, lm_head, embed_tokens trainable
     for n, p in model.named_parameters():
         if any(
             [
                 x in n
-                for x in ["lm_head", "embed_tokens", "mask_decoder", "text_hidden_fcs"]
+                for x in ["lm_head", "embed_tokens", "sam_mask_decoder", "text_hidden_fcs"]
             ]
         ):
             print("n: ", n, "p.shape: ", p.shape)
@@ -588,7 +599,6 @@ def validate(val_loader, model_engine, epoch, writer, args):
             acc_iou += intersection_i / (union_i + 1e-5)
             acc_iou[union_i == 0] += 1.0  # no-object target
 
-            # pre-image iou
             per_img_iou.append(intersection_i.cpu().numpy() / (union_i.cpu().numpy() + 1e-5))
 
         intersection, union = intersection.cpu().numpy(), union.cpu().numpy()

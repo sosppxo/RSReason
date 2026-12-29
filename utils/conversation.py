@@ -40,7 +40,6 @@ class Conversation:
     stop_token_ids: List[int] = None
 
     # Used for the state in the gradio servers.
-    # TODO(lmzheng): refactor this
     conv_id: Any = None
     skip_next: bool = False
     model_name: str = None
